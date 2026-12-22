@@ -1,0 +1,22 @@
+# 核心推理与图像处理
+rembg==2.0.69
+onnxruntime-gpu==1.23.2
+numpy>=2.0
+pillow>=10.0
+pymatting>=1.1.12
+scikit-image>=0.22
+scipy>=1.11
+
+# OpenCV：YuNet 人脸检测模型在 4.11+ 的 ONNX 导入器中无法解析，
+# 这里固定 4.10.0.84；不做证件照功能时可以升级到任意版本
+opencv-python==4.10.0.84
+opencv-contrib-python==4.10.0.84
+
+# Web 服务
+flask>=3.0
+
+# Windows + GPU 推理所需的 CUDA/cuDNN 运行库（Linux 或纯 CPU 环境可删除此段）
+nvidia-cuda-runtime-cu12==12.9.79 ; sys_platform == "win32"
+nvidia-cublas-cu12 ; sys_platform == "win32"
+nvidia-cudnn-cu12==9.29.0.40 ; sys_platform == "win32"
+nvidia-cufft-cu12 ; sys_platform == "win32"

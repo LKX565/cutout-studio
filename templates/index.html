@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CutOut Studio · 智能抠图与证件照工作台</title>
+<link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">CS</div>
+    <div>
+      <h1>CutOut Studio</h1>
+      <p>基于 rembg 的智能抠图 / 背景替换 / 证件照生成</p>
+    </div>
+  </div>
+  <div class="device-chip" id="deviceChip">
+    <span class="dot"></span><span id="deviceText">检测中…</span>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- ------------------------------ 左侧控制区 -->
+  <section class="panel controls">
+    <div class="dropzone" id="dropzone">
+      <input type="file" id="fileInput" accept="image/*" hidden>
+      <div class="dz-icon">＋</div>
+      <p class="dz-title">点击或拖拽图片到此处</p>
+      <p class="dz-hint">支持 JPG / PNG / WEBP / BMP，单张不超过 32MB</p>
+      <p class="dz-file" id="fileName"></p>
+    </div>
+
+    <div class="group">
+      <label class="group-title" for="modelSelect">抠图模型</label>
+      <select id="modelSelect"></select>
+      <p class="hint" id="modelHint"></p>
+    </div>
+
+    <div class="group">
+      <label class="group-title">边缘后处理</label>
+      <div class="slider-row">
+        <span>边缘收缩 / 外扩</span>
+        <output id="edgeShiftOut">0</output>
+      </div>
+      <input type="range" id="edgeShift" min="-8" max="8" step="1" value="0">
+      <p class="hint">负值向内收缩，可去掉原背景残留的光晕</p>
+
+      <div class="slider-row">
+        <span>边缘羽化</span>
+        <output id="featherOut">1.0</output>
+      </div>
+      <input type="range" id="feather" min="0" max="10" step="0.5" value="1">
+
+      <div class="slider-row">
+        <span>碎片剔除强度</span>
+        <output id="removeSmallOut">0.02</output>
+      </div>
+      <input type="range" id="removeSmall" min="0" max="0.2" step="0.01" value="0.02">
+      <p class="hint">按最大连通域面积的百分比剔除背景杂点</p>
+
+      <label class="switch">
+        <input type="checkbox" id="alphaMatting">
+        <span>精细边缘（Alpha Matting，发丝级，速度较慢）</span>
+      </label>
+    </div>
+
+    <button class="primary" id="segmentBtn" disabled>开始抠图</button>
+    <p class="stat-line" id="statLine"></p>
+  </section>
+
+  <!-- ------------------------------ 右侧结果区 -->
+  <section class="panel result">
+    <nav class="tabs">
+      <button class="tab active" data-tab="cutout">抠图结果</button>
+      <button class="tab" data-tab="background">背景替换</button>
+      <button class="tab" data-tab="idphoto">证件照</button>
+      <button class="tab" data-tab="batch">批量处理</button>
+    </nav>
+
+    <!-- 抠图结果 -->
+    <div class="tab-pane active" id="pane-cutout">
+      <div class="stage" id="cutoutStage">
+        <div class="placeholder">上传图片后点击「开始抠图」</div>
+        <div class="compare" id="compare" hidden>
+          <img id="imgBefore" class="cmp-base" alt="原图">
+          <img id="imgAfter" class="cmp-top" alt="抠图结果">
+          <div class="compare-handle" id="compareHandle"></div>
+        </div>
+      </div>
+      <input type="range" id="compareRange" class="compare-range" min="0" max="100" value="50" hidden>
+      <div class="actions">
+        <a class="ghost" id="downloadPng" hidden download>下载透明 PNG</a>
+        <button class="ghost" id="toBackground" hidden>换成背景图 →</button>
+        <button class="ghost" id="toIdPhoto" hidden>生成证件照 →</button>
+      </div>
+    </div>
+
+    <!-- 背景替换 -->
+    <div class="tab-pane" id="pane-background">
+      <div class="bg-options">
+        <div class="segmented" id="bgKind">
+          <button class="seg active" data-kind="transparent">透明</button>
+          <button class="seg" data-kind="solid">纯色</button>
+          <button class="seg" data-kind="gradient">渐变</button>
+          <button class="seg" data-kind="blur">原图虚化</button>
+          <button class="seg" data-kind="image">自定义</button>
+        </div>
+
+        <div class="option-block" id="solidBlock" hidden>
+          <p class="group-title">纯色背景</p>
+          <div class="swatches" id="solidSwatches"></div>
+        </div>
+
+        <div class="option-block" id="gradientBlock" hidden>
+          <p class="group-title">渐变背景</p>
+          <div class="swatches" id="gradientSwatches"></div>
+        </div>
+
+        <div class="option-block" id="blurBlock" hidden>
+          <div class="slider-row"><span>虚化强度</span><output id="blurOut">18</output></div>
+          <input type="range" id="blurStrength" min="4" max="60" step="2" value="18">
+        </div>
+
+        <div class="option-block" id="customBlock" hidden>
+          <p class="group-title">自定义背景图</p>
+          <input type="file" id="bgFile" accept="image/*">
+        </div>
+
+        <button class="primary" id="renderBtn" disabled>生成背景图</button>
+      </div>
+      <div class="stage" id="renderStage">
+        <div class="placeholder">先在「抠图结果」里完成一次抠图</div>
+      </div>
+      <div class="actions">
+        <a class="ghost" id="downloadRender" hidden download>下载成品</a>
+      </div>
+    </div>
+
+    <!-- 证件照 -->
+    <div class="tab-pane" id="pane-idphoto">
+      <div class="id-options">
+        <div class="group">
+          <label class="group-title" for="specSelect">证件照规格</label>
+          <select id="specSelect"></select>
+        </div>
+        <div class="group">
+          <p class="group-title">背景色</p>
+          <div class="swatches" id="idSwatches"></div>
+        </div>
+        <div class="group">
+          <div class="slider-row"><span>头部占比</span><output id="headRatioOut">0.68</output></div>
+          <input type="range" id="headRatio" min="0.5" max="0.82" step="0.01" value="0.68">
+          <div class="slider-row"><span>头顶留白</span><output id="topMarginOut">0.08</output></div>
+          <input type="range" id="topMargin" min="0.02" max="0.2" step="0.01" value="0.08">
+        </div>
+        <button class="primary" id="idBtn" disabled>一键生成证件照</button>
+        <p class="stat-line" id="idInfo"></p>
+      </div>
+      <div class="stage" id="idStage">
+        <div class="placeholder">先在「抠图结果」里完成一次抠图</div>
+      </div>
+      <div class="actions">
+        <a class="ghost" id="downloadId" hidden download>下载 300dpi 证件照</a>
+      </div>
+    </div>
+
+    <!-- 批量处理 -->
+    <div class="tab-pane" id="pane-batch">
+      <div class="batch-bar">
+        <input type="file" id="batchInput" accept="image/*" multiple hidden>
+        <button class="ghost" id="batchPick">选择多张图片</button>
+        <select id="batchBg">
+          <option value="transparent">输出透明 PNG</option>
+          <option value="solid:white">白底</option>
+          <option value="solid:blue">标准蓝底</option>
+          <option value="gradient:ocean">深海蓝渐变</option>
+        </select>
+        <button class="primary" id="batchBtn" disabled>开始批量抠图</button>
+        <a class="ghost" id="downloadZip" hidden download>下载 ZIP</a>
+      </div>
+      <p class="stat-line" id="batchInfo"></p>
+      <div class="batch-grid" id="batchGrid"></div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+<script src="/static/js/app.js"></script>
+</body>
+</html>

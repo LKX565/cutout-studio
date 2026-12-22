@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# 运行产物
+outputs/
+report/*.docx.tmp
+
+# 模型权重（体积大，用 scripts/download_models.py 下载）
+models/*.onnx
+*.onnx.part
+
+# 编辑器 / 系统
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
